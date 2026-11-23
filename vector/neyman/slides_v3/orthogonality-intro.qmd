@@ -270,404 +270,372 @@ Write a task as $\xi=(\xi_X,\xi_D,\xi_Y)$ with $P_\xi=P_{X;\xi_X}\otimes P_{D\mi
 
 # Research question and contribution
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-Here the talk moves from the literature to our own project.
-:::
+...
 :::
 
 ## Project question and motivation {.smaller}
 
-[Motivation.]{.label} Causal PFNs return an effect estimate in one forward pass, but they have no score, so Neyman orthogonality cannot be checked for them. In simulations based on clinical data, CausalPFN was biased and its credible intervals covered poorly [@mourao2026prior]. The guarantees of @melnychuk2026debiased hold for the idealised network, and their theory sets the amortisation error of a trained network aside.
+[Motivation.]{.label} Causal PFNs return an effect estimate in one forward pass, but they have no score, so Neyman orthogonality cannot be checked for them. In simulations based on clinical data, CausalPFN was biased and its credible intervals covered poorly [@mourao2026prior]. The Bernstein–von Mises theorem of @melnychuk2026debiased is stated for a network that returns the posterior exactly. Semiparametric Bernstein–von Mises theorems require an approximate invariance of the prior under shifts of order $n^{-1/2}$ in the least favourable direction [@castillo2015bvm; @ray2020semiparametric].
 
-[Main question.]{.label} When is an estimator without a score, in particular a trained in-context learner, first-order insensitive to errors in the outcome regression, and how can this be checked from the data and the trained network alone?
+[Question.]{.label} How large is the derivative of the bias of a trained network along shifts of the outcome regression at a fixed sample size, and does its training prior determine it?
 
-1. Which property of an estimator takes the place of Neyman orthogonality, how is it related to regularity and to orthogonal scores, and which shifts beyond those of the outcome regression does it have to cover?
-2. Do the implicit weights $w_i=n\,\partial\hat\theta/\partial Y_i$ of a trained network give a diagnostic of this property, and under which conditions does a test based on it have a known level?
-3. Which training targets and priors make the Bayes rule of an in-context learner first-order insensitive?
-4. Are trained networks first-order insensitive when they use the corrections of @melnychuk2026debiased, or in-context nuisances with cross-fitting and an AIPW layer?
+[Approach.]{.label} We call an estimator locally insensitive if this derivative, its sensitivity, is zero. We compute the sensitivity from the derivatives of the estimate in the outcomes, which a network yields by one backward pass, and we relate it to the prior of a posterior mean through a posterior covariance.
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- A score $\psi(W;\theta,\eta)$ is an estimating function whose mean is zero at the true $\theta_0$ and the true nuisance $\eta_0$. Neyman orthogonality says that this mean does not move to first order when the nuisance moves.
-- A causal PFN returns the estimate in one forward pass and has no score, so orthogonality cannot be checked for it.
+- A score $\psi(W;\theta,\eta)$ is an estimating function whose mean is zero at the true $\theta_0$ and the true nuisance $\eta_0$. Orthogonality is a property of this score, and a causal PFN has none.
 - Mourão et al. (2026) found in simulations based on clinical data that CausalPFN was biased and that its credible intervals covered poorly.
-- Melnychuk et al. (2026) prove guarantees for an idealised network that returns the exact posterior. The difference between a trained network and this idealised network, the amortisation error, is outside their theory.
-- Main question in words. When does an estimator without a score have a bias that does not react to small errors in the outcome regression, and how can we check this with one data set and the network?
-- Sub-question 1 is answered by first-order insensitivity in the next section, sub-question 2 by the diagnostic and the block test. Sub-questions 3 and 4 concern training targets, priors and designs, and today only the variants of the loss touch them.
+- Melnychuk et al. (2026) prove a Bernstein–von Mises theorem for a network that returns the exact posterior. A trained network differs from this posterior by its amortisation error.
+- Semiparametric Bernstein–von Mises theorems need a prior that is approximately invariant under small shifts in the least favourable direction. Castillo and Rousseau (2015) verify their no-bias condition this way, and Ray and van der Vaart (2020) call it the prior invariance condition. Our question is the finite-sample version of this condition for trained networks.
 
-*Say it like this.* Orthogonality is a property of a score. Our networks have no score, so we need a property of the estimator itself, and a way to check it from the data.
-:::
+*Say it like this.* Orthogonality is a property of a score, and our networks have no score. So we look at the estimator itself and ask how strongly its bias reacts to a small change of the outcome regression, and whether the training prior explains the answer.
 :::
 
-<!-- ## Contribution and positioning {.smaller .dense}
+## Contributions {.smaller}
 
-| Proposed contribution | Closest work | What is new |
-|:--|:--|:--|
-| A criterion without a score, first-order insensitivity along shifts of the outcome regression | local asymptotic unbiasedness [@hirano2012impossibility]; @giordano2026locally | the derivative condition of local asymptotic unbiasedness at fixed $n$, written for every estimator differentiable in the outcomes as balance of its implicit weights, with the Riesz representer as target |
-| A diagnostic from one backward pass, the imbalance of the implicit weights | balance checks of linear weights [@chattopadhyay2023implied; @knaus2024weighted]; @giordano2026locally | estimators other than posterior means, such as trained networks, the expected imbalance as the sensitivity, and a block test whose level is at most nominal for normal block values |
-| The weighting representation of estimators that are equivariant in the outcomes | the error of linear estimators [@armstrong2021finite]; twicing kernels [@newey2004twicing] | $\hat\theta=n^{-1}\sum_iw_iY_i$ for nonlinear estimators such as trained networks, with the bias as the sensitivity along $g_0$ plus a noise term, and a correction whose bias is an inner product of two errors |
-| Bayes rules of in-context learners under the label and prior corrections | @melnychuk2026debiased; @zhang2026fluctuate; @li2023bayesian; @linero2021ignorability | when the treatment mechanism enters the Bayes rule, the AIPW form of the Bayes rule of the label correction, and finite-sample unbiasedness of a prior correction in a Gaussian model |
-| Measurement of the implicit weights of trained causal PFNs and of designs with in-context nuisances, such as an AIPW layer on nuisance heads and cross-fitting in context | @mourao2026prior; @wang2026amortized; @melnychuk2026debiased | first-order insensitivity of trained networks, measured with the diagnostic |
+1. [Weights.]{.label} For estimators equivariant in the outcomes, among them networks that standardise their context outcomes, the estimate is the mean of the outcomes weighted by the locally equivalent weights $w_i=n\,\partial\hat\theta/\partial Y_i$, which a network yields by one backward pass.
+2. [Posterior covariance and variance bound.]{.label} For a posterior mean in a location model, the imbalance of the weights along a direction is minus the posterior covariance of the target with the score of the prior along it, so the sensitivity along $\alpha_0$ vanishes at every $n$ under priors invariant along $\alpha_0$. For normal noise of constant variance $\sigma^2$ and an estimator without an auxiliary sample, $\operatorname{Var}(\hat\theta)\ge(1+S_\alpha)^2\sigma^2\|\alpha_0\|^2/n$, with $S_\alpha$ the sensitivity along $\alpha_0$ divided by $\|\alpha_0\|^2$.
+3. [Checks from one data set.]{.label} From the weights alone, an analyst computes the imbalance along every function of the treatment. By criteria fixed in advance, an estimate of the bias from the data set alone does not follow the bias of our large networks at $n=100$ and 500.
+4. [Trained networks.]{.label} The mean estimate of our 24 large causal PFNs follows 77% of a shift along $\alpha_0$ at $n=100$ on their training prior and 61% under strong confounding. At 32 laws per prior and every evaluated $n$ from 40 to 2,000, $S_\alpha$ of the eight large networks of one seed lies within 0.038 of that of the Gaussian process plug-in, a posterior mean whose prior does not depend on the propensity score, and $S_\alpha$ of CausalPFN lies within 0.025 of theirs on the training prior.
+5. [Augmented priors.]{.label} By criteria fixed in advance, training the networks on a prior augmented along $\alpha_0$ reduces their sensitivity and keeps their accuracy. With the logit of the true propensity score as an input, their mean estimate follows 92% of the shift at $n=200$ on the training prior and 88% under strong confounding.
 
-: {tbl-colwidths="[34,26,40]"}
-
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-Read each row from the left column (what we propose) to the right column (what is new relative to the closest work).
+- These are the five contributions of the ICML draft, in the order of the paper.
+- Item 1 is the bridge from derivatives to the estimate itself. Item 2 is the new theory of the last two weeks. Item 3 contains one negative result, which we report because it was decided by criteria fixed in advance.
+- Items 4 and 5 are the experiments. The percentages are $1+S_\alpha$, the share of a shift along $\alpha_0$ that the mean estimate follows.
 
-1. The criterion is a derivative condition on the bias at a fixed sample size. Hirano and Porter (2012) define local asymptotic unbiasedness for $n\to\infty$, and Giordano et al. (2026) study local balance of posterior means.
-2. The diagnostic is the imbalance of the implicit weights. Balance checks of weights exist for estimators linear in the outcomes (Chattopadhyay and Zubizarreta 2023, Knaus 2024). New are nonlinear estimators such as networks, the fact that the expected imbalance equals the sensitivity, and a test with a known level.
-3. The weighting representation $\hat\theta=n^{-1}\sum_iw_iY_i$ is known for linear estimators (Armstrong and Kolesár 2021), and we show it for nonlinear equivariant estimators.
-4. The Bayes rules of in-context learners are theory work that is not on today's slides.
-5. The measurement on trained causal PFNs is the experimental part.
+*Say it like this.* We have a property of the estimator, a way to compute it with one backward pass, a theory that links it to the prior, and experiments that show that our networks have the sensitivity of a Bayes rule whose prior ignores the propensity score, and that a prior augmented along the representer fixes much of this.
 :::
-::: -->
 
-# First-order insensitivity and implicit weights
+# Local insensitivity and locally equivalent weights
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
 Notation used from here on.
 
 - $W=(Y,Z)$ is one row, with outcome $Y$ and $Z=(D,X)$, the binary treatment $D$ and the covariates $X$. A data set has $n$ independent rows with law $P$.
-- The subscript $0$ marks the true object under $P$, so $g_0$, $\theta_0$, $m_0$ and $\alpha_0$ are the true outcome regression, target, propensity score and Riesz representer. The $0$ does not mean that anything is set to zero, and `aipw_cf_alpha0` means AIPW with the true $\alpha_0$.
-- In $\hat\alpha_{0.3}$ and $\hat\alpha_{0.01}$ the subscript is the clipping bound of the estimated propensity score, so $\hat\alpha_{0.3}$ uses $\hat m$ clipped to $[0.3,0.7]$ and $\hat\alpha_{0.01}$ is almost unclipped.
-- $g_0(z)=\mathbb E[Y\mid Z=z]$, the noise is $\varepsilon=Y-g_0(Z)$, and the ATE is $\theta_0=\mathbb E[g_0(1,X)-g_0(0,X)]=\theta(g_0)$ with $\theta(g)=\mathbb E[\nu(W;g)]$ and $\nu(W;g)=g(1,X)-g(0,X)$.
-- $\langle a,b\rangle=\mathbb E[a(Z)b(Z)]$ and $\|a\|^2=\langle a,a\rangle$. $L^2(P_Z)$ is the set of functions $h$ of $Z$ with $\mathbb E[h(Z)^2]<\infty$.
-- For the ATE, $\alpha_0(d,x)=d/m_0(x)-(1-d)/\{1-m_0(x)\}$, and $\mathbb E[\alpha_0(Z)g(Z)]=\mathbb E[g(1,X)-g(0,X)]$ for every $g$, because $\mathbb E[D\,g(D,X)/m_0(X)\mid X]=g(1,X)$.
-- $\mathbb E[\cdot]$ is the mean over many data sets drawn from $P$, so $\mathbb E[\hat\theta]-\theta_0$ is the bias.
-:::
+- The subscript $0$ marks the true object under $P$, so $g_0$, $\theta_0$, $m_0$ and $\alpha_0$ are the true outcome regression, ATE, propensity score and Riesz representer.
+- $\nu(W;g)=g(1,X)-g(0,X)$, so $\theta(g)=\mathbb E[\nu(W;g)]$ is the ATE of the regression $g$.
+- $\langle a,b\rangle=\mathbb E[a(Z)b(Z)]$ and $\|a\|^2=\langle a,a\rangle$.
+- For the ATE, $\alpha_0(d,x)=d/m_0(x)-(1-d)/\{1-m_0(x)\}$, and $\langle\alpha_0,g\rangle=\mathbb E[g(1,X)-g(0,X)]$ for every $g$.
+- $\mathbb E[\cdot]$ is the mean over data sets drawn from $P$, so $\mathbb E[\hat\theta]-\theta_0$ is the bias.
 :::
 
-## Outcome shifts and first-order insensitivity {.smaller}
+## Outcome shifts and local insensitivity {.smaller}
 
-[Idea.]{.label} A causal PFN learns the outcome regression $g_0$ from the data set and returns an estimate $\hat\theta$, but it has no score whose orthogonality could be checked. We therefore ask how the mean of the estimate responds when the outcome regression changes. When the true effect changes by some amount, the mean of a good estimate changes by the same amount, and any difference is a bias caused by errors in learning $g_0$.
+![](figures/icml_overview.png){fig-align="center" width=46%}
 
-[Outcome shifts.]{.label} For a direction $h\in L^2(P_Z)$ and $\delta\in\mathbb{R}$, let $P_{\delta h}$ be the law of $(Y+\delta h(Z),Z)$ under $P$, so that every outcome is moved by $\delta h(Z)$. Under $P_{\delta h}$ the outcome regression is $g_0+\delta h$ and the target is $\theta_0+\delta\langle\alpha_0,h\rangle$, and the bias of $\hat\theta$ along the shift is $b_n(\delta;h)=\mathbb{E}_{\delta h}[\hat\theta]-\theta(P_{\delta h})$.
+[Outcome shifts.]{.label} For a direction $h$ and a scalar $\delta$, under the law $P_{\delta h}$ every outcome is $Y+\delta h(Z)$. The outcome regression becomes $g_0+\delta h$, and the ATE changes by $\delta\langle\alpha_0,h\rangle$.
 
-[Definition.]{.label} The estimator is first-order insensitive to the outcome regression in the direction $h$ at $P$ and sample size $n$ if $\partial_\delta b_n(0;h)=0$, and over a class $\mathcal H\subset L^2(P_Z)$ if this holds for every $h\in\mathcal H$. We call $\partial_\delta b_n(0;h)$ the sensitivity in the direction $h$. A sensitivity of zero means that, to first order, the mean of the estimate moves one for one with the target when the regression moves along $h$.
+[Sensitivity.]{.label} With the bias $b_n(\delta;h)=\mathbb E_{\delta h}[\hat\theta]-\theta(P_{\delta h})$ at sample size $n$, the sensitivity in the direction $h$ is $\partial_\delta b_n(0;h)$, and the estimator is locally insensitive in this direction if it is zero. We report $S_\alpha=\partial_\delta b_n(0;\alpha_0)/\|\alpha_0\|^2$. Along $\alpha_0$ the ATE changes by $\delta\|\alpha_0\|^2$ and, to first order in $\delta$, the mean estimate by $(1+S_\alpha)\delta\|\alpha_0\|^2$, so $1+S_\alpha$ is the share of the change of the ATE that the mean estimate follows.
 
-[Example.]{.label} For the ATE and $h(d,x)=d$, the shift adds $\delta$ to every treated outcome, so the ATE increases by $\delta$. A plug-in estimate whose fitted effect is shrunk toward zero increases by less than $\delta$, and its sensitivity in this direction is negative.
+- No estimator that does not use the propensity score is locally insensitive at every law, so we measure the size of the sensitivity.
+- Under smoothness conditions, local asymptotic unbiasedness along the laws $P_{th/\sqrt n}$ [@hirano2012impossibility] holds if and only if $\sqrt n\,b_n(0;h)\to0$ and the sensitivity in the direction $h$ tends to zero.
 
-- The definition uses only the map from data sets to estimates, so it applies to posterior means and to trained networks.
-- Neyman orthogonality requires that a moment condition does not respond to first-order errors in a nuisance, and first-order insensitivity requires the same of the mean of the estimate along shifts of the outcome regression.
-- As $n\to\infty$, the condition is the derivative part of local asymptotic unbiasedness [@hirano2012impossibility].
-
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-**What is $h$?** A function of the treatment and the covariates with $\mathbb E[h(Z)^2]<\infty$. It gives the shape of a change of the outcome regression.
+- **The figure.** The first slope is the change of the target, the second the change of the mean estimate, and the difference of the slopes is the sensitivity.
+- **What is $h$?** A function of the treatment and the covariates with $\mathbb E[h(Z)^2]<\infty$, the shape of a change of the outcome regression. For $h(d,x)=d$ every treated outcome moves by $\delta$, and the ATE moves by $\delta$.
+- **Why $\alpha_0$?** By the Cauchy–Schwarz inequality, $h=\alpha_0$ changes the ATE most among directions of the same norm. For normal noise of constant variance the multiples of $\alpha_0$ are also the least favourable directions of these shifts.
+- **Reading $S_\alpha$.** $S_\alpha=0$ means the estimate follows the shift fully, $S_\alpha=-0.2$ that it follows 80% of it, and $S_\alpha=-1$ that its mean does not move to first order.
 
-- $h(d,x)=d$ adds the same amount to every treated outcome, and the ATE changes by exactly that amount.
-- $h(d,x)=x_1$ moves both arms in the same way, and the ATE does not change, since $h(1,x)-h(0,x)=0$.
-- $h=\alpha_0$ is the direction in which the ATE changes most per unit size of the change, since $|\langle\alpha_0,h\rangle|\le\|\alpha_0\|\,\|h\|$ by the Cauchy–Schwarz inequality.
-
-**What is $\delta$?** A real number, the size of the shift. $\delta=0$ is the true law, and we only need small $\delta$, because the errors of a learned regression are small.
-
-**What is $P_{\delta h}$?** Take every row, keep $Z$, and add $\delta h(Z)$ to its outcome. The noise does not change, the outcome regression becomes $g_0+\delta h$, and by linearity $\theta(P_{\delta h})=\theta_0+\delta\langle\alpha_0,h\rangle$.
-
-**Reading $b_n(\delta;h)=\mathbb E_{\delta h}[\hat\theta]-\theta(P_{\delta h})$.** "The expected value of theta hat under P delta h, minus theta of P delta h." The first term is the average estimate over many data sets of size $n$ from the shifted law, the second the true ATE in that shifted world. So $b_n(\delta;h)$ is the bias in a world whose regression is moved by $\delta h$, and $b_n(0;h)$ is the ordinary bias.
-
-**Reading $\partial_\delta b_n(0;h)$.** The slope of the bias in $\delta$ at $\delta=0$, the true law. Zero slope means that the mean of the estimate moves by $\delta\langle\alpha_0,h\rangle$, as much as the target. A negative slope means that the estimate moves less than the target, which is what shrinkage does.
-
-**Relation to orthogonality.** Orthogonality asks that the mean of the score does not react to first-order errors in the nuisance, and first-order insensitivity asks the same of the mean of the estimate along changes of the outcome regression. Local asymptotic unbiasedness uses shifts of size $t/\sqrt n$, and our condition is its derivative part at fixed $n$.
-
-*Say it like this.* We imagine a slightly different world in which the outcome regression is moved by $\delta$ times $h$. The true ATE then moves by $\delta\langle\alpha_0,h\rangle$. If the average estimate moves by the same amount, errors in learning the regression along $h$ do not turn into bias.
-:::
+*Say it like this.* We move the true regression a little and ask whether the average estimate moves with the truth. The gap between the two slopes is the sensitivity.
 :::
 
-## Implicit weights {.smaller .dense}
+## Locally equivalent weights {.smaller .dense}
 
-[Definition.]{.label} For an estimator that is differentiable in the outcomes, the implicit weights are $w_i=n\,\partial\hat\theta/\partial Y_i$, the change of the estimate per unit change of the outcome of row $i$, multiplied by $n$. A network returns all $n$ weights in one backward pass. For a linear estimator $\hat\theta=n^{-1}\sum_iw_iY_i$ the weights are its coefficients, for example $w_i=\hat\alpha(Z_i)$ for an inverse propensity weighting estimator, and for posterior means they are the locally equivalent weights of @giordano2026locally.
-
-[Sensitivity and weights.]{.label} Moving every outcome by $\delta h(Z_i)$ moves the estimate by approximately $\delta\,n^{-1}\sum_iw_ih(Z_i)$, while the target moves by $\delta\langle\alpha_0,h\rangle$.
+[Weights.]{.label} The locally equivalent weights $w_i=n\,\partial\hat\theta/\partial Y_i$ of @giordano2026locally are $n$ times the Jacobian of the estimate with respect to the outcomes, and a network returns all $n$ of them in one backward pass. Under a domination condition,
 $$
-\partial_\delta b_n(0;h)=\mathbb{E}_P\Big[\frac1n\sum_{i=1}^nw_i\,h(Z_i)\Big]-\langle\alpha_0,h\rangle .
+\partial_\delta b_n(0;h)=\mathbb E\big[\hat\Delta(h)\big],\qquad \hat\Delta(h)=\frac1n\sum_{i=1}^nw_ih(Z_i)-\frac1n\sum_{i=1}^n\nu(W_i;h),
 $$
-The estimator is first-order insensitive in the direction $h$ exactly when its weights balance $h$ in expectation in the sense of this equation. For the ATE, $\langle\alpha_0,h\rangle=\mathbb{E}[h(1,X)-h(0,X)]$, and the weights of an insensitive estimator act on $h$ in expectation like the inverse propensity weights $\alpha_0(Z)=D/m_0(X)-(1-D)/\{1-m_0(X)\}$.
+so the sensitivity is the expected imbalance of the weights along $h$, and the estimator is locally insensitive along every $h$ when its weights act on average like $\alpha_0$.
 
-<!-- [Plug-in and AIPW.]{.label} For a plug-in estimator whose outcome regression is a linear smoother $\hat S$ fitted on an independent sample, the sensitivity is $\mathbb{E}\langle\alpha_0,\hat Sh-h\rangle$, the error of the smoother on $h$ weighted by the representer. For the AIPW estimator with correction weights $\hat a$ it is $\mathbb{E}\langle\alpha_0-\hat a,\hat Sh-h\rangle$, a product of two errors. -->
+| Estimator | Weights $w_i$ | What the weights show |
+|:--|:--|:--|
+| inverse propensity weighting with $m_0$ | $\alpha_0(Z_i)$ | zero sensitivity in every direction |
+| difference in means | $n/n_1$ for treated and $-n/n_0$ for control rows | zero imbalance along every function of the treatment |
+| inverse propensity weighting trimmed at $c$ [@ma2020robust] | $\alpha_0(Z_i)$, and 0 at rows whose observed treatment has propensity below $c$ | $S_\alpha$ is minus the share of $\|\alpha_0\|^2$ from the trimmed rows |
+| Gaussian process plug-in with fixed hyperparameters | functions of $Z_{1:n}$ only | the bias at $P_{\delta\alpha_0}$ is $b_n+\delta S_\alpha\|\alpha_0\|^2$ for every $\delta$ |
+| posterior mean, trained network | functions of $Z_{1:n}$ and $Y_{1:n}$ | the imbalance of a posterior mean is minus a posterior covariance |
 
-[Sample imbalance.]{.label} The sample imbalance $\hat\Delta(h)=n^{-1}\sum_iw_ih(Z_i)-n^{-1}\sum_i\nu(W_i;h)$ has the sensitivity as its mean when $\nu$ does not depend on $P$, as for the ATE, and it needs neither $g_0$ nor $\alpha_0$. In simulations, where $\alpha_0$ is known, we report $S_\alpha=\mathbb{E}[\hat\Delta(\alpha_0)]/\|\alpha_0\|^2$. A value $S_\alpha=0$ means that the mean of the estimate follows a shift of the target along $\alpha_0$ fully, and $S_\alpha=-0.2$ means that it follows only 80% of it.
+: {tbl-colwidths="[30,34,36]"}
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- **Reading $w_i$.** If the outcome of row $i$ increases by a small amount $e$, the estimate increases by about $e\,w_i/n$. The factor $n$ puts the weights on the scale of inverse propensity weights. Automatic differentiation gives all $n$ derivatives in one backward pass.
-- **Examples.** For inverse propensity weighting $w_i=\hat\alpha(Z_i)$. For the difference in means $w_i=n/n_1$ for treated and $-n/n_0$ for control rows. For a network the weights depend on all outcomes and are computed at the observed data.
-- **Derivation.** Under the shift $Y_i$ becomes $Y_i+\delta h(Z_i)$, and by the chain rule the derivative of $\hat\theta$ in $\delta$ is $n^{-1}\sum_iw_ih(Z_i)$. The mean of the estimate moves by its expectation, the target by $\langle\alpha_0,h\rangle$, and the sensitivity is the difference. The domination condition allows us to exchange derivative and mean.
-- **Balance.** $\alpha_0$ satisfies $\mathbb E[\alpha_0(Z)h(Z)]=\mathbb E[h(1,X)-h(0,X)]$ for every $h$. Weights that behave on average like $\alpha_0$, that is $\mathbb E[w_i\mid Z_i]=\alpha_0(Z_i)$ for an estimator that treats the rows symmetrically, have zero sensitivity in every direction.
-- **Plug-in and AIPW.** $\hat Sh$ is the regression method applied to $h$ as if it were the outcome. For the plug-in the sensitivity is the error the method makes when the truth moves by $h$, weighted by $\alpha_0$. For AIPW it is the product of two errors, which is why AIPW is less sensitive.
-- **Sample imbalance.** The weighted mean of $h$ minus the sample change of the ATE along $h$. Its mean is the sensitivity, and it needs neither $g_0$ nor $\alpha_0$.
-- **Why $S_\alpha$.** Along $h=\alpha_0$ the target moves by $\delta\|\alpha_0\|^2$ and the mean of the estimate by $\delta\|\alpha_0\|^2(1+S_\alpha)$, so $1+S_\alpha$ is the share of the change that the estimate follows. $S_\alpha=-1$ means no response at all. It needs the true $\alpha_0$, so we compute it only in simulations.
+- **Reading $w_i$.** If the outcome of row $i$ rises by a small $e$, the estimate rises by about $e\,w_i/n$. The factor $n$ puts the weights on the scale of inverse propensity weights. Automatic differentiation gives all $n$ derivatives in one backward pass.
+- **Why the imbalance is the sensitivity.** Under the shift every $Y_i$ moves by $\delta h(Z_i)$, so by the chain rule the estimate moves by $\delta\,n^{-1}\sum_iw_ih(Z_i)$, while the target moves by $\delta\langle\alpha_0,h\rangle$, whose sample version is $n^{-1}\sum_i\nu(W_i;h)$. The domination condition lets us exchange derivative and mean.
+- **The table.** For linear estimators the weights are the coefficients. The difference in means balances the treatment exactly but ignores the covariates, so it is biased under confounding. Trimming sets to zero the weights of the rows whose observed treatment has a propensity below $c$, and $S_\alpha$ is minus the share of $\|\alpha_0\|^2$ that these rows carry. For the Gaussian process plug-in the weights do not depend on the outcomes, so its bias is linear in $\delta$. For posterior means and networks the weights depend on the outcomes, and the next section gives the posterior mean.
 
-*Say it like this.* The weights show how the estimate reacts to each outcome. If they act on average like inverse propensity weights, the estimate follows every shift of the regression, and otherwise the gap is the sensitivity.
-:::
+*Say it like this.* The weights are the Jacobian of the estimate in the outcomes. For familiar estimators they are the coefficients we know, and the sensitivity is how far they are from the inverse propensity weights on average.
 :::
 
-## Estimators that are equivariant in the outcomes {.smaller .dense}
+## Estimators equivariant in the outcomes {.smaller}
 
-[Why this class matters.]{.label} The implicit weights are derivatives, so in general they describe only the response of the estimate to small changes of the outcomes. For estimators that are equivariant in the outcomes they describe the estimate itself, which is then a weighted mean of the outcomes, and its bias is the sum of an imbalance of the weights and a remainder. Our networks belong to this class, because they standardise the outcomes of the context with its mean and standard deviation and report the effect on the original scale, and so do least squares and AIPW with equivariant nuisance estimators.
+[Equivariance.]{.label} An estimator is equivariant in the outcomes if there is a function $\kappa_n$ of $Z_{1:n}$ with $\hat\theta(Z_{1:n},a+bY_{1:n})=a\,\kappa_n(Z_{1:n})+b\,\hat\theta(Z_{1:n},Y_{1:n})$ for all $a\in\mathbb R$ and $b>0$. Our networks standardise the context outcomes with their mean and standard deviation, and CausalPFN standardises the outcomes of each arm.
 
-[Equivariance.]{.label} The estimator is equivariant in the outcomes if $\hat\theta(Z_{1:n},a+bY_{1:n})=a\,\kappa_n(Z_{1:n})+b\,\hat\theta(Z_{1:n},Y_{1:n})$ for all $a\in\mathbb{R}$ and $b>0$. Adding $a$ to every outcome then moves the estimate by $a\kappa_n$, and multiplying every outcome by $b$ multiplies the estimate by $b$. For the ATE, $\kappa_n=0$.
-
-[Weighting representation.]{.label} By Euler's theorem for homogeneous functions, an equivariant estimator that is differentiable in the outcomes satisfies $\hat\theta=n^{-1}\sum_iw_iY_i$ at every data set, although its weights depend on the outcomes. With $\varepsilon_i=Y_i-g_0(Z_i)$, the error splits into the three terms that @armstrong2021finite [Secs. 2.2, 3.2] give for linear estimators,
+[Weighting representation.]{.label} By Euler's theorem, an equivariant estimator satisfies $\hat\theta=n^{-1}\sum_iw_iY_i$ at every data set at which it is differentiable in the outcomes, although its weights depend on the outcomes. With $Y_i=g_0(Z_i)+\varepsilon_i$, its error splits as
 $$
 \hat\theta-\theta_0=\underbrace{\hat\Delta(g_0)}_{\text{imbalance along }g_0}+\underbrace{\Big\{\frac1n\sum_{i=1}^n\nu(W_i;g_0)-\theta_0\Big\}}_{\text{mean zero}}+\underbrace{\frac1n\sum_{i=1}^nw_i\varepsilon_i}_{\text{noise term}} .
 $$
 
-- For every law of the noise, the bias is the sensitivity along the true regression $g_0$ plus the mean of the noise term. An equivariant estimator that is first-order insensitive along $g_0$ is therefore unbiased up to the noise term.
-<!-- - The noise term has mean zero for estimators linear in the outcomes with weights that depend on the covariates only, and otherwise it comes from the dependence of the weights on the outcomes. For normal noise, by Stein's lemma, its mean is $\sum_i\mathbb{E}[\sigma^2(Z_i)\,\partial^2\hat\theta/\partial Y_i^2]$, the curvature of the estimate in the outcomes. -->
+- The mean of the first term is the sensitivity along $g_0$, and the mean of the noise term is the derivative of the bias along a rescaling of the noise. For normal noise of constant variance $\sigma^2$, the latter is $\sigma^2\,\mathbb E[\operatorname{tr}\nabla^2\hat\theta]$ by Stein's lemma [@brown2006heat], the curvature of the estimate in the outcomes.
+- The decomposition is that of @armstrong2021finite for linear estimators, and it holds for every law of the noise.
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- **Why it matters.** Weights are derivatives and in general describe only small changes. For equivariant estimators the estimate is exactly the weighted mean $n^{-1}\sum_iw_iY_i$, so the weights describe the whole estimate and its bias.
-- **Reading the definition.** Add $a$ to every outcome and the estimate moves by $a\kappa_n$; multiply every outcome by $b>0$ and the estimate is multiplied by $b$. Adding a constant to all outcomes changes no treatment effect, so $\kappa_n=0$ for the ATE.
-- **Our networks.** They compute $(Y_i-\bar Y)/s_Y$ from the context, predict on this scale and multiply by $s_Y$. A shift leaves the standardised outcomes and the estimate unchanged, and a scaling by $b$ multiplies $s_Y$ and the estimate by $b$.
+- **Why it matters.** Weights are derivatives and describe small changes. For equivariant estimators the estimate is exactly the weighted mean of the outcomes, so the weights describe the estimate and its bias.
 - **Euler.** From $\hat\theta(bY)=b\,\hat\theta(Y)$, the derivative in $b$ at $b=1$ gives $\sum_iY_i\,\partial\hat\theta/\partial Y_i=\hat\theta$.
-- **Decomposition.** Insert $Y_i=g_0(Z_i)+\varepsilon_i$ and add and subtract $n^{-1}\sum_i\nu(W_i;g_0)$. The imbalance along $g_0$ has the sensitivity along $g_0$ as its mean, the direction that scales the regression and the target together. The middle term is sampling noise with mean zero, the same for every estimator. The noise term has mean zero when the weights depend only on the covariates, because $\mathbb E[\varepsilon_i\mid Z_{1:n}]=0$, and for a network it is the covariance of weights and noise, for normal noise the curvature.
-- For the small networks the bias is almost all imbalance along $g_0$ (correlation 0.98 to 0.99), so their noise term is small.
+- **The three terms.** The imbalance along $g_0$ is what the sensitivity measures. The middle term is sampling noise of the ATE, the same for every estimator. The noise term is zero in mean when the weights depend only on the treatments and covariates, and for a network under normal noise of constant variance its mean is $\sigma^2\,\mathbb E[\operatorname{tr}\nabla^2\hat\theta]$, with the Hessian $\nabla^2\hat\theta$ of the estimate in the outcomes.
 
-*Say it like this.* Because the networks standardise the outcomes, their estimate is exactly a weighted mean of the outcomes. The error then splits into an imbalance part, which our diagnostic targets, a sampling part and a curvature part.
-:::
+*Say it like this.* Because the networks standardise the outcomes, their estimate is exactly a weighted mean of the outcomes. The error then splits into an imbalance part, a sampling part and a curvature part.
 :::
 
-## A diagnostic from one data set {.smaller .dense}
+# Posterior means and the prior
 
-[Goal.]{.label} In an application we have one data set and the trained network, but neither $g_0$ nor $\alpha_0$. From these alone we want to test whether the network is first-order insensitive in a direction $\hat h$, that is, whether $\mathbb{E}[\hat\Delta(\hat h)]=0$.
+## The imbalance of a posterior mean {.smaller .dense}
 
-[Imbalance.]{.label} For the ATE, the imbalance along $\hat h$ is the weighted mean of $\hat h$ minus the change of the ATE along $\hat h$,
+[Setting.]{.label} The outcome vector given $Z_{1:n}$ has the density $f_n(\cdot-g(Z_{1:n}))$ for an outcome regression $g$ with a prior $\Pi$. For a direction $a$, let the image of $\Pi$ under $g\mapsto g+\delta a$ have the density $\Lambda_{\delta a}$ with respect to $\Pi$, whose derivative $\dot\Lambda_a$ at $\delta=0$ is the score of the prior along $a$.
+
+[Proposition.]{.label} Under a domination condition, at every data set at which the posterior mean $\hat\theta$ of $\nu_n(g)=n^{-1}\sum_i\nu(W_i;g)$ is differentiable in the outcomes,
 $$
-\hat\Delta(\hat h)=\frac1n\sum_{i=1}^nw_i\,\hat h(D_i,X_i)-\frac1n\sum_{i=1}^n\{\hat h(1,X_i)-\hat h(0,X_i)\},
+\hat\Delta(a)=-\operatorname{Cov}_{\mathrm{post}}\big(\nu_n(g),\dot\Lambda_a(g)\big).
 $$
-and it needs only the weights of the network and the direction.
+Derivatives of posterior means along perturbations of the prior are posterior covariances [@gustafson1996local; @giordano2018covariances], and a shift of the outcomes along $a$ acts on the posterior as such a perturbation.
 
-[Direction.]{.label} The test is informative along directions in which the network is sensitive. Since $S_\alpha$ depends mostly on the response of the estimate where the overlap is weak and $|\alpha_0|$ is large, we use a direction close to $\alpha_0$, estimated on a separate part of the data. The last $n_s=\max(50,\lceil0.2n\rceil)$ rows form a split, on which we fit a propensity score $\hat m$, and the direction is the clipped representer
-$$
-\hat\alpha_{0.3}(d,x)=\frac{d}{\hat m_{0.3}(x)}-\frac{1-d}{1-\hat m_{0.3}(x)},\qquad \hat m_{0.3}=\min\{\max(\hat m,0.3),0.7\}.
-$$
-The network is run on the other $n_e=n-n_s$ rows, the evaluation rows.
+[Consequences.]{.label}
 
-- The direction is fitted on the split, so it is fixed given the split, and the imbalance on the evaluation rows has the sensitivity along $\hat h$ as its mean.
-- Without the clipping, rows with propensity scores close to 0 or 1 receive very large inverse propensities and dominate the imbalance.
-- The candidates for $\hat m$ are logistic regression, gradient boosting and the propensity head of the network, and we take the one whose representer has the smallest Riesz loss on the split.
+1. A prior invariant under $g\mapsto g+\delta a$ for every $\delta$ has $\Lambda_{\delta a}=1$. The posterior mean then moves by exactly $\delta\nu_n(a)$, so with $a=\alpha_0$ we obtain $S_\alpha=0$ at every sample size.
+2. The prior augmented along $a$ replaces $g$ by $g+\zeta a$ with an independent $\zeta\sim N(0,\tau^2)$, and for $a=\alpha_0$ it corresponds to the prior of @ray2020semiparametric with the exact representer. For a bounded noise density $f_n$ and every prior of $g$ under which $\nu_n(g)$ is integrable, the imbalance along $a$ is $-\operatorname{Cov}_{\mathrm{post}}(\nu_n(g+\zeta a),\zeta)/\tau^2$.
+3. For the Gaussian process plug-in on the raw outcomes, the augmentation along $\bar a=a/\|a\|_n$ divides the imbalance along $\bar a$ by $1+\tau^2G$ with $G=\bar a^\top K^{-1}\bar a$, for the prior covariance matrix $K$ of the outcomes without the augmentation.
+4. The training prior of our networks generically has no score along $\alpha_0$. Under the augmented prior, given the propensity scores at the rows and with all rows of a task in the context, the imbalance along $\alpha_0$ of the Bayes rule, the population minimiser of the training loss, is minus a posterior covariance with $\zeta$ divided by $\tau^2$ plus a term from the ATE of the task in the loss.
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- **Goal.** Test the hypothesis that the sensitivity along $\hat h$ is zero, with one data set and the network, without $g_0$ or $\alpha_0$.
-- **The imbalance.** The first sum is the weighted mean of $\hat h$ with the weights of the network, the second how much the ATE would change if the regression moved by $\hat h$. Under the hypothesis they agree in expectation.
-- **Why close to $\alpha_0$.** $S_\alpha$ comes mostly from rows with weak overlap, where $|\alpha_0|$ is large and the networks shrink most. A direction such as $h=x_1$ would give little power.
-- **The split.** $n_s$ is 50 rows at $n=250$ and 100 rows at $n=500$, and the network runs on the other 200 or 400 rows. Given the split, $\hat h$ is a fixed function for the evaluation rows, so the mean of the imbalance is the sensitivity along $\hat h$. Fitting $\hat h$ on the same rows would use the data twice.
-- **The clipping.** With $\hat m$ in $[0.3,0.7]$, $|\hat\alpha_{0.3}|\le 1/0.3\approx 3.3$, and rows with $\hat m$ near 0 or 1 cannot dominate.
-- **Choice of $\hat m$.** The Riesz loss of a candidate representer $a$ is $n_s^{-1}\sum_i\{a(Z_i)^2-2[a(1,X_i)-a(0,X_i)]\}$. Its mean is $\|a-\alpha_0\|^2-\|\alpha_0\|^2$, so it is smallest for the candidate closest to $\alpha_0$.
+- **The idea.** Shifting the outcomes along $a$ is the same as shifting the prior along $-a$ and the target by $\nu_n(a)$. A derivative of a posterior mean along a change of the prior is a posterior covariance with the score of that change.
+- **Invariant priors.** A flat prior along $\alpha_0$ is invariant, and then the posterior mean moves one for one with the target, at every $n$. This is the finite-sample analogue of the prior invariance condition.
+- **Augmented priors.** Adding $\zeta\alpha_0$ with a normal $\zeta$ makes the prior almost invariant when $\tau$ is large, and the imbalance becomes minus the posterior covariance of the target with the latent coefficient $\zeta$ divided by $\tau^2$.
+- **Gaussian process.** The factor $1/(1+\tau^2G)$ is explicit and at least $1/(1+4n\tau^2)$, since $G\le4n$. The median of $G$ over the data sets grows with $n$, so at a fixed $\tau$ the factor is smaller at large $n$.
+- **Networks.** The training prior generically has no score along $\alpha_0$, so the proposition does not apply to it. The Bayes rule of the training loss differs from the posterior mean by a term from the ATE in the loss, and the imbalance of a trained network is close to that of this rule if the network approximates the rule and its derivatives in the outcomes.
+
+*Say it like this.* For a posterior mean in a location model, the imbalance of the weights is minus a posterior covariance with the score of the prior. If the prior does not care about shifts along the representer, the estimate is locally insensitive at every sample size, and augmenting the prior along the representer moves it in this direction.
 :::
-:::
 
-<!-- ## Block test of zero sensitivity {.smaller .dense}
+## Variance and sensitivity {.smaller}
 
-[Blocks.]{.label} One run of the network gives one imbalance, and no formula for its variance is known for a network. We therefore cut the evaluation rows into $q$ blocks, with $q=4$ or $5$, run the network on each block alone, with the block as its context, and compute the imbalance $\hat\Delta_b$ of each block along $\hat h$. Given the split, the $q$ values are independent, and each has the sensitivity at the size of a block as its mean.
+[Proposition.]{.label} Let the noise given $Z$ be $N(0,\sigma^2)$, and let $\hat\theta$ use no auxiliary sample, that is, no observations other than the data set. If $\alpha_0$ is bounded and $\mathbb E[\hat\theta^2]<\infty$, then
+$$
+\operatorname{Var}(\hat\theta)\ \ge\ (1+S_\alpha)^2\,\frac{\sigma^2\|\alpha_0\|^2}{n}.
+$$
+This is the information inequality with a bias gradient [@hero1996exploring] along the laws $P_{\delta\alpha_0}$, whose Fisher information per row is $\|\alpha_0\|^2/\sigma^2$.
 
-[Test.]{.label} With the mean $\bar\Delta$ and the standard deviation $s_\Delta$ of the $q$ values, the test rejects zero sensitivity at the nominal level of 5% when $|t_q|>t_{q-1,0.975}$, where $t_q=\sqrt q\,\bar\Delta/s_\Delta$. When the block values are normal, the level is at most nominal for $2\le q\le14$, also when their variances differ [@ibragimov2010tstatistic].
+[Reading.]{.label}
 
-[Skewness.]{.label} The contributions $w_i\hat h(Z_i)-\nu(W_i;\hat h)$ of the rows contain inverse propensities and are skewed to the right, so with few rows per block the $t$-statistic is skewed to the left and rejects too often in the lower tail. The transformation of @hall1992removal corrects the statistic for the skewness of the contributions before it is compared with $t_{q-1,0.975}$.
+- At $S_\alpha=0$ the bound is $\sigma^2\|\alpha_0\|^2/n$, the variance of the term $\alpha_0(Z)\varepsilon$ of the efficient influence function divided by $n$, which is large at laws with propensities near 0 or 1.
+- An estimator whose variance at a law lies below $\sigma^2\|\alpha_0\|^2/n$ therefore has $-2<S_\alpha<0$ there, and every estimator that is locally insensitive along $\alpha_0$ has at least this variance. We check this relation at the trained networks in the last part of the talk.
 
-[Checks in simulations.]{.label} The level is the rejection rate for two estimators whose sensitivity is zero in every direction that is fixed given the split:
-
-1. the AIPW estimate with the true representer and the outcome regression of the network cross-fitted in two folds;
-2. the AIPW estimate with both true nuisances, whose implicit weights are $\alpha_0(Z_i)$.
-
-The power is the rejection rate for the plug-in estimate of the network, which is sensitive.
-
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- **Why blocks.** One run gives one imbalance, and there is no variance formula for a network. With 5 blocks of 80 rows at $n=500$, each run on its own context, the block imbalances are independent given the split, so their spread estimates the uncertainty. Each has the sensitivity at the block size as its mean.
-- **The test.** The usual one-sample $t$-statistic of the $q$ block values. The critical values are 3.18 for $q=4$ and 2.78 for $q=5$. Ibragimov and Müller (2010) show that with normal block values the test keeps its level for $2\le q\le14$, also with unequal variances.
-- **Skewness.** The contributions contain inverse propensities and are skewed to the right. With few rows per block the mean and the standard deviation of a block are positively correlated, so the $t$-statistic is skewed to the left and rejects too often in the lower tail. Hall's transformation $t_q+\gamma(t_q^2/3+1/6)/\sqrt q+\gamma^2t_q^3/(27q)$, with the estimated skewness $\gamma$, removes this skewness to first order.
-- **Why the true $\alpha_0$ in the first null estimator.** Its mean is $\theta(\hat g)+\langle\alpha_0,g-\hat g\rangle=\langle\alpha_0,g\rangle$ for every true regression $g$, so it is unbiased in every shifted world, and its slope is zero by construction. Its rejection rate is therefore the level.
-- The AIPW estimate with both true nuisances has the weights $\alpha_0(Z_i)$ and balances every direction.
-- Both use the network's data, so the test sees realistic contributions while the hypothesis holds. The power is the rejection rate for the plug-in estimate of the network.
+- **Proof idea.** Along the parametric family $P_{\delta\alpha_0}$, the mean of the estimate changes by $(1+S_\alpha)\|\alpha_0\|^2$ per unit of $\delta$, and the Fisher information of $n$ rows is $n\|\alpha_0\|^2/\sigma^2$. The information inequality with a bias gradient gives the bound.
+- **The trade-off.** A variance below the bound at $S_\alpha=0$ at laws with weak overlap comes with a negative sensitivity. So the shrinkage of the networks goes together with their small variance.
+- The same bound holds under the conditions of the sensitivity proposition in place of boundedness of $\alpha_0$.
 
-*Say it like this.* We split the data into a few independent blocks, compute the imbalance in each block and run a $t$-test across the blocks. Hall's correction removes the skewness that inverse propensities create.
+*Say it like this.* There is a Cramér–Rao bound that involves the sensitivity. If an estimator has a smaller variance than the bound at zero sensitivity, its sensitivity along the representer is negative.
 :::
-::: -->
 
-# Experiments with trained networks
+## Imbalances along functions of the treatment {.smaller}
 
-::: {.content-visible when-format="revealjs"}
+[Exact checks.]{.label} For $h(d,x)=c_1d+c_0(1-d)$, the term $\nu(W;h)=c_1-c_0$ does not depend on $P$, so an analyst computes $\hat\Delta(h)$ from the data set and the weights alone, and its mean is the sensitivity along $h$. Each such imbalance is a combination of $n^{-1}\sum_iw_i$ and $\hat\Delta(d)=n^{-1}\sum_iw_iD_i-1$, where $n^{-1}\sum_iw_iD_i$ is the derivative of the estimate with respect to a constant added to the treated outcomes.
+
+[Our networks.]{.label} They standardise the context outcomes, so the mean of their weights is zero on every data set. In the experiments below, the mean of $\hat\Delta(d)$ of eight large networks over 64 simulated laws is $-0.084$ at $n=40$, $-0.030$ at $n=100$ and $-0.005$ at $n=2{,}000$, so their estimates move on average by less than a constant added to the treated outcomes.
+
+[CausalPFN.]{.label} It standardises the outcomes of each arm, so adding a constant to the treated outcomes moves its estimate by this constant, and its imbalance along $d$ is zero. We call this equivariance in the location of each arm.
+
+[Block test.]{.label} The block test of zero sensitivity along a direction fitted on a split, now in the appendix of the paper, detects mainly this imbalance along $d$ on blocks of 40 and 80 rows, and little of the sensitivity of CausalPFN.
+
 ::: {.notes}
-Here we move from the method to its evaluation on our small trained networks and on released networks.
+- **Why exact.** For functions of the treatment alone, the change of the ATE along $h$ is the constant $c_1-c_0$, known without $P$. So the imbalance needs neither $g_0$ nor $\alpha_0$.
+- **The two basic checks.** $n^{-1}\sum_iw_i$ is the response to a constant added to all outcomes, which leaves the ATE unchanged, so its mean is the sensitivity along the constant function 1. $\hat\Delta(d)$ is the response to a constant added to the treated outcomes, minus one.
+- **Networks.** The mean of the weights is zero by construction. The response to the treated outcomes is below one at small $n$, so the networks shrink even the simplest effect, and the shrinkage vanishes as $n$ grows.
+- **Block test.** It used to be a main result. On blocks of 40 and 80 rows it mostly sees this imbalance along $d$, so we moved it to the appendix.
+
+*Say it like this.* Along functions of the treatment we can check the weights exactly from one data set. Our networks pass the constant check by construction and respond less than one for one to the treated outcomes at small sample sizes.
 :::
+
+# Experiments
+
+::: {.notes}
+Here we move from the theory to trained networks, released networks and doubly robust estimators.
 :::
 
 ## Networks, priors and truths {.smaller .dense}
 
-[Networks.]{.label} We train small causal PFNs with the backbone of nanoTabPFN [@pfefferle2025nanotabpfn], with about 0.2M parameters and a decoder for the conditional average treatment effect (CATE), for 3,000 steps in four variants of the loss and with three seeds each. The plug-in estimate of the ATE is the mean of the predicted CATEs with the whole sample as context. In the first variant the network has no nuisance heads and is trained on the CATE and the ATE, in the second its heads for $m$, $g$ and $\alpha$ are supervised with the exact nuisances of the simulator, in the third the loss on the ATE is also taken through an AIPW layer with cross-fitting in context, and in the fourth the losses of the heads are annealed to zero by the middle of training.
+[Networks.]{.label} We trained 24 large causal PFNs with about 4.9M parameters and the architectures of nanoTabPFN [@pfefferle2025nanotabpfn] and nanoTabICL [@soda2025nanotabicl] for 200,000 steps, and 12 small ones with about 0.2M parameters for 3,000 steps. Four variants V0 to V3 differ in the losses on heads for the propensity score, the outcome regressions and the representer, and V1 fits the exact nuisances of each task. Each variant has three seeds per architecture. Training tasks have 50 to 250 rows and contexts of 25 to 200 rows, at most 125 for V2, and at evaluation the whole data set is the context. The plug-in estimate is the mean of the predicted conditional average treatment effects.
 
-[Training prior.]{.label} A task has a binary treatment, one to five covariates and 50 to 250 rows, and its propensity score, baseline and effect are random linear functions, random networks, Gaussian processes or sums of trees. The baseline is drawn with a correlation $\rho$ with the logit of the propensity score, where $|\rho|\le0.9$, so the treatment and outcome mechanisms are dependent.
+[Truths.]{.label} A truth is a law drawn from the training prior or from the prior with strong confounding, which conditions the training prior on a logit scale of at least 1.5 and on a coefficient $|\rho|\ge0.7$ of the logit of $m_0$ in the outcome regression of the control arm. Truths have one to five covariates, propensities in $[0.02,0.98]$ and normal noise of constant variance. The first truths are 16 per prior with 32 data sets of 500 rows, and the second truths 32 per prior with 32 data sets of 2,000 rows. A data set of size $n$ consists of the first $n$ rows of one of these data sets, with outcomes in units of their standard deviation. Pairs of values on the following slides give the training prior first and strong confounding second.
 
-[Truths.]{.label} A truth is one data-generating process, drawn from the training prior or from a prior with strong confounding and weak overlap, in which $|\rho|\in[0.7,0.9]$ and the scale of the propensity logit lies in $[1.5,2.5]$, both inside the ranges of the training prior. We use 16 truths per prior with 32 data sets each at $n=100$, 250 and 500, and for the diagnostic also 40 to 128 new truths per prior, drawn with another seed, with 32 data sets each at $n=250$ and 500. Outcomes are in units of the standard deviation of $Y$ under the truth.
+[Comparisons.]{.label} We compare with the Gaussian process plug-in with fixed hyperparameters and its versions under augmented priors, with DoubleML [@bach2022doubleml] with LightGBM [@ke2017lightgbm], AIPW with TabPFN [@hollmann2025tabpfn], the one-step posterior correction of @melnychuk2026frequentist and parametric AIPW, and with CausalPFN [@balazadeh2025causalpfn].
 
-[Released networks.]{.label} CausalPFN [@balazadeh2025causalpfn], CausalFM [@ma2026causalfm] and Do-PFN [@robertson2025dopfn] are evaluated at the 16 truths per prior on 8 data sets each. We use them as black boxes, so their sensitivities are central finite differences of the estimate along the direction.
-
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- A causal PFN is trained on many simulated tasks drawn from a prior. Each task is a data-generating process, and the network learns to predict the CATE of the rows from a context of rows. The plug-in estimate of the ATE is the mean of the predicted CATEs.
-- The twelve small networks are 4 variants times 3 seeds. V0 has no nuisance heads, V1 has heads for $m$, $g$ and $\alpha$ supervised with the exact nuisances, V2 adds an AIPW layer with cross-fitting in context, and in V3 the head losses are annealed to zero by the middle of training.
-- $\rho$ is the correlation between the baseline outcome and the logit of the propensity score, which creates confounding. Strong confounding uses $|\rho|\in[0.7,0.9]$ and a propensity logit scaled by 1.5 to 2.5, which gives weak overlap. Both ranges lie inside the training prior, so these truths are a hard region of the prior.
-- A truth is one fixed data-generating process. Units are standard deviations of $Y$, so a bias of 0.2 is 0.2 standard deviations.
-- Released networks are black boxes, so their sensitivity is the central finite difference $\{\hat\theta(Y+\eta h)-\hat\theta(Y-\eta h)\}/(2\eta)$.
-:::
+- A causal PFN is trained on many simulated tasks from a prior. Each task is a data-generating process, and the network learns to predict the conditional average treatment effects of the rows from a context of rows.
+- All variants have heads for $m$, $g$ and $\alpha$. V0 has no losses on them, V1 supervises them with the exact nuisances, V2 adds an AIPW layer with cross-fitting in context, and in V3 the head losses are annealed to zero.
+- $\rho$ couples the baseline outcome to the logit of the propensity score and creates confounding. Strong confounding lies inside the training prior, so these truths are a hard region of the prior.
+- Pairs of numbers on the next slides give the training prior first and strong confounding second.
 :::
 
-## Sensitivity of trained networks along the Riesz representer {.smaller}
+## Sensitivity of trained networks {.smaller}
 
-![](figures/sensitivity_small.png){fig-align="center" width=66%}
+![](figures/icml_networks.png){fig-align="center" width=96%}
 
-[The values are averages of the plug-in estimates at the 16 truths per prior over five small networks. At $n=500$, $S_\alpha$ is $-0.21$ on the training prior and $-0.39$ under strong confounding, so the mean of the estimate follows only 79% and 61% of a shift of the outcome regression along $\alpha_0$, and the magnitude of $S_\alpha$ decreases only slightly from $n=100$ to $500$.]{.source}
+[At the first truths, the 24 large networks have $S_\alpha$ of $-0.23$ and $-0.39$ at $n=100$, so their mean estimate follows 77% and 61% of a shift along $\alpha_0$. At $n=500$, $S_\alpha$ is $-0.04$ and $-0.01$ at the 9 and 3 truths whose propensities stay in $(0.05,0.95)$, against $-0.38$ and $-0.40$ at the others, and $S_{\mathrm{tr}}(c)$, the $S_\alpha$ of inverse propensity weighting trimmed at $c=0.0375$, accounts for 92% of the difference of $S_\alpha$ between the priors (c). At the second truths, $S_\alpha$ of the eight large networks of one seed lies within 0.038 of that of the Gaussian process plug-in at every evaluated $n$ from 40 to 2,000, also beyond the training contexts (a), and their root mean square bias is 2.20 and 2.79 times their mean standard deviation at $n=2{,}000$ (b).]{.source}
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- Top panels show $S_\alpha$, bottom panels the RMS bias, the root mean square over truths of the bias at each truth, against $n$.
-- At $n=500$ the average estimate follows only 79% and 61% of a shift along $\alpha_0$. The values hardly change from $n=100$ to 500, so the shrinkage does not disappear with more rows in this range.
-- Strong confounding is worse because the networks shrink most where the overlap is weak.
+- **Panel (a).** Solid lines are the eight large networks, dashed lines the Gaussian process posterior mean whose prior ignores the propensity score, dotted lines the same plug-in augmented along $\alpha_0$. The networks and the plain plug-in lie on top of each other at every $n$.
+- **Panel (b).** The root mean square bias of the networks stays near 0.055 and 0.079 standard deviations of $Y$ from $n=250$ on, and at $n=2{,}000$ it is two to three times their standard deviation, so the bias dominates their error at large $n$.
+- **Panel (c).** Each dot is a first truth. Inverse propensity weighting trimmed at 0.0375, which sets to zero the weights of the rows whose observed treatment has a propensity below 0.0375, explains the sensitivity of the networks almost truth by truth. The hollow dots are the truths with good overlap, where $S_\alpha$ is close to zero.
+- Over all large networks of each architecture in the Gaussian process table of the paper, the mean $S_\alpha$ lies within 0.058 of that of the plug-in.
 
-*Say it like this.* The small networks follow only about 80% of a change of the true effect on the training prior, and about 60% under strong confounding.
+*Say it like this.* Our networks have the sensitivity of a Gaussian process posterior mean that ignores the propensity score, with a much smaller bias. They follow about 80% of a change of the truth along the representer on the training prior and about 60% under strong confounding, and most of the gap sits at laws with weak overlap.
 :::
-:::
 
-## Released causal PFNs {.smaller}
+## $S_\alpha$ and bias at the first truths, $n=500$ {.smaller}
 
-Under a prior in which the treatment mechanism is drawn independently of the covariate and outcome mechanisms, the posterior mean of the ATE does not involve the likelihood of the treatments, so it is a Bayesian outcome regression with the uncorrected term in its error. The priors of CausalPFN and CausalFM have this form.
+| Estimator | $S_\alpha$ (SE), training prior | bias | $S_\alpha$ (SE), strong confounding | bias |
+|:--|--:|--:|--:|--:|
+| 24 large networks | $-0.185$ (0.049) | 0.044 | $-0.326$ (0.046) | 0.073 |
+| CausalPFN | $-0.166$ (0.048) | 0.111 | $-0.299$ (0.043) | 0.223 |
+| Gaussian process plug-in | $-0.190$ (0.056) | 0.212 | $-0.334$ (0.050) | 0.374 |
+| Gaussian process plug-in augmented along $\alpha_0$, $\tau=0.1$ | $-0.041$ (0.008) | 0.035 | $-0.058$ (0.006) | 0.050 |
+| DoubleML | $-0.162$ (0.046) | 0.078 | $-0.245$ (0.054) | 0.161 |
+| AIPW with TabPFN | $-0.041$ (0.031) | 0.062 | $-0.052$ (0.057) | 0.162 |
+| one-step posterior correction | $-0.166$ (0.046) | 0.070 | $-0.298$ (0.040) | 0.172 |
+| parametric AIPW | $-0.209$ (0.076) | 0.413 | $-0.359$ (0.080) | 0.681 |
 
-![](figures/released_small.png){fig-align="center" width=74%}
+: {tbl-colwidths="[40,17,10,23,10]"}
 
-[The bars are for $n=500$ with 8 data sets per truth at the 16 truths per prior. CausalPFN follows 83% of a shift along $\alpha_0$ on the training prior and 70% under strong confounding, with an RMS bias of 0.11 and 0.22, and CausalFM and Do-PFN follow only 26% to 65% of such a shift, with an RMS bias of 0.46 to 0.83. At the same truths, $S_\alpha$ is $-0.21$ and $-0.39$ for our small networks.]{.source}
+[The columns headed bias give the root mean square over truths of the bias, net of Monte Carlo error, in standard deviations of $Y$. For CausalPFN, DoubleML, AIPW with TabPFN and the one-step correction, $S_\alpha$ comes from central differences with the step 0.01 on the first 8 data sets per truth, on which the bias of CausalPFN is also computed. At the second truths and $n=2{,}000$, DoubleML and AIPW with TabPFN have $S_\alpha$ of $-0.114$ to $-0.011$. At the second truths and every evaluated $n$ from 40 to 2,000, $S_\alpha$ of CausalPFN exceeds that of the eight large networks by 0.006 to 0.025 on the training prior and by 0.021 to 0.073 under strong confounding.]{.source}
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- Under independent mechanisms the treatments carry no information about the outcome regression, so the posterior mean of the ATE is the ATE of the posterior mean regression $\hat g_\Pi$. Its error contains $\langle\alpha_0,\hat g_\Pi-g_0\rangle$, the plug-in error that AIPW would correct.
-- CausalPFN follows 83% and 70% of a shift, CausalFM and Do-PFN only 26% to 65%. Our small networks, with $S_\alpha$ of $-0.21$ and $-0.39$, are slightly more sensitive than CausalPFN.
+- Among the estimators that do not use the true propensity score, the networks have the smallest bias on both priors, and their sensitivity is as large as that of the Gaussian process plug-in.
+- CausalPFN has a similar sensitivity and a two to three times larger bias.
+- Among the doubly robust estimators, AIPW with TabPFN is the least sensitive, and DoubleML and the one-step correction lie close to the networks.
+- The augmented Gaussian process is the reference for what a prior augmented along the true representer can achieve.
 :::
-:::
 
-## Noise term and corrections {.smaller}
+## CausalPFN on the LaLonde PSID data {.smaller}
 
-[Correction.]{.label} Subtracting the imbalance along an outcome regression $\hat g$ fitted on an independent sample gives $\hat\theta^{\mathrm c}=\hat\theta-\hat\Delta(\hat g)$, a plug-in estimator corrected with the implicit weights. For an estimator invariant under permutations of the observations, with $\omega_n(z)=\mathbb{E}[w_1\mid Z_1=z]$, the bias of $\hat\theta^{\mathrm c}$ is $\langle\omega_n-\alpha_0,\,g_0-\hat g\rangle$ plus the noise term, a product of two errors as in the mixed bias property of AIPW.
+[Design.]{.label} Treatments and outcomes are drawn 1,000 times at the 2,675 rows of the LaLonde data with the PSID comparison group [@lalonde1986evaluating; @dehejia1999causal] from a generator fitted with RealCause [@neal2020realcause] to a random half of these rows, so the true ATE is known.
 
-[Small networks.]{.label} For the small networks, the bias is almost entirely the imbalance along $g_0$, with correlations of 0.98 to 0.99 over truths, so by the decomposition for equivariant estimators the noise term is small. Subtracting the imbalance along an outcome regression fitted by gradient boosting out of fold, $\hat\theta^{\mathrm c}=\hat\theta-\hat\Delta(\hat g)$, lowers the RMS bias at $n=500$ from 0.215 to 0.091 on the training prior and from 0.344 to 0.164 under strong confounding.
+[All rows.]{.label} Here $\|\alpha_0\|=8.7\times10^9$, so every estimator with bounded weights, CausalPFN among them, has $S_\alpha=-1$ to within $10^{-17}$. The credible intervals of CausalPFN cover the ATE in 5.8% of the draws. Its root mean square error is 2,661 dollars, against 985 for DoubleML and 1,131 for AIPW with TabPFN.
 
-- The correction uses only the implicit weights of the network and an outcome regression fitted on other rows.
+[Rows with overlap.]{.label} At the 940 rows with $m_0(x)\ge0.01$, its $S_\alpha$ is $-0.392$ and its root mean square error 845 dollars, against 1,034 for DoubleML and 1,414 for AIPW with TabPFN.
 
-::: {.content-visible when-format="revealjs"}
+- At 1,735 of the 2,675 rows, $m_0(x)$ lies below 0.01, where the representer is large. In the simulations, the sensitivity of our networks is also concentrated at laws with propensities near 0 or 1.
+
 ::: {.notes}
-- The correction is a plug-in with $\hat g$ plus the residuals weighted by the network's own weights, so it looks like AIPW with the network's weights in place of $\hat\alpha$.
-- Its bias is the product of a weight error, $\omega_n-\alpha_0$ with the average weight $\omega_n$, and a regression error, plus the noise term.
-- With $\hat g$ from gradient boosting fitted on other rows, the RMS bias of the small networks at $n=500$ falls by about half.
+- The PSID comparison group contains many people who would never be treated, so the propensity score is close to zero for most rows. The representer is huge there.
+- On all rows the representer has the norm $8.7\times10^9$, so $S_\alpha=-1$ holds for every estimator with bounded weights. The credible intervals of CausalPFN almost never cover. Restricted to rows with some overlap, it is better than the doubly robust estimators.
 
-*Say it like this.* The network's own weights can be used to correct its estimate, and the correction halves the bias of the small networks.
-:::
+*Say it like this.* On a realistic benchmark with very weak overlap, the representer is so large that CausalPFN, like every estimator with bounded weights, does not follow the shift along it, and its intervals almost never cover. Where overlap exists, it is competitive.
 :::
 
-<!-- ## Level of the block test {.smaller}
+## An estimate of the bias from the data set {.smaller}
 
-![](figures/level_small.png){fig-align="center" width=62%}
+[Estimate.]{.label} With an outcome regression $\hat g$ fitted to the data set, we estimate the bias of an equivariant estimator by $\hat\Delta(\hat g)$ plus an estimate of the mean noise term. The latter comes from second differences of the estimate along random vectors of signs [@hutchinson1989stochastic] and from the Gamma test for the noise variance [@stefansson1997note].
 
-[Each bar is the larger of the rejection rates at $n=250$ and $500$ on the small networks, pooled over both priors. Along the estimated representer $\hat\alpha_{0.01}$ and with the clipping bound 0.1, the test rejects too often. The excess rejections lie in the lower tail, since the contributions of the rows are skewed to the right, with a median skewness of 2.9 to 7.7 over the data sets, and a $t$-statistic of a mean of such contributions is skewed to the left [@hall1992removal]. We chose the bound 0.3 on 24 further truths per prior that do not enter these rates, and with it the block test with $q=4$ rejects in 4.7% to 6.4% of the data sets pooled over both priors and in at most 6.8% on each prior.]{.source}
+[Decided outcome.]{.label} By criteria fixed in advance, at 16 fresh truths per prior, this estimate does not follow the bias of the eight large networks at $n=100$ and 500, and subtracting it raises their root mean square error by factors of 1.684 to 1.962.
 
-::: {.content-visible when-format="revealjs"}
+[Values that enter no decision.]{.label} At the second truths and $n=2{,}000$, subtracting the estimate lowers the root mean square error of the two networks of V1 among the eight. With the true noise variance in place of the estimate from the Gamma test, which exceeds the noise variance on average, the estimate of the bias follows their bias by the same criteria.
+
 ::: {.notes}
-- Each bar is the larger of the two rejection rates at $n=250$ and $500$ for the two estimators with zero sensitivity, pooled over both priors, along four directions. The dotted line is the nominal 5%.
-- Along the almost unclipped representer and with the bound 0.1, the test rejects too often, in the lower tail, because the contributions are strongly skewed.
-- The bound 0.3 was chosen on 24 separate truths per prior.
-- The overlap direction $h_{\mathrm o}=(2d-1)\hat m(1-\hat m)$ is bounded and puts weight on rows with good overlap.
+- The estimate follows the decomposition of the error, with the imbalance along a fitted regression and the curvature term. Both parts need estimates.
+- We fixed the criteria for tracking and accuracy before computing the estimate at the fresh truths, and both decisions are negative at $n=100$ and 500. We report this, and we do not propose the corrected estimator.
+- At $n=2{,}000$ the estimate helps, and with the true noise variance it follows the bias there, so the estimate of the noise variance limits it. These values enter no decision.
+
+*Say it like this.* We tried to estimate the bias from the data set alone. By our criteria fixed in advance, it does not follow the bias at 100 and 500 rows. At 2,000 rows it helps, and with the true noise variance it would follow the bias there.
 :::
-::: -->
-<!-- 
-## Estimand of the diagnostic {.smaller}
 
-![](figures/estimand_small.png){fig-align="center" width=62%}
+# Priors augmented along the representer
 
-[The bars are correlations over truths on the small networks at $n=500$ between $S_\alpha$ and the mean share of the plug-in estimate along a direction, which is its imbalance as a share of the change of the target along that direction. Along $\alpha_0$ the correlation is at least 0.99, and along the directions fitted on the split it is at most 0.55 and 0.24 on the two priors, so the diagnostic does not estimate $S_\alpha$, and we use it as a test of zero sensitivity along the fitted direction.]{.source}
+## Design and decisions {.smaller .dense}
 
-::: {.content-visible when-format="revealjs"}
+[Gaussian process plug-in.]{.label} With $\tau=0.1$, $S_\alpha$ of the augmented plug-in at the first truths is $-0.089$ and $-0.139$ at $n=200$, against $-0.221$ and $-0.385$ without the augmentation, and at $n=500$ its root mean square bias is 0.035 and 0.050 against 0.212 and 0.374.
+
+[Design.]{.label} We trained twelve large networks of nanoTabPFN and V1 in a $2\times2$ design with three seeds per cell, on the training prior or on the prior augmented along $\alpha_0$, and without or with the propensity column, one more input that holds the logit of the propensity at each row. The augmented prior replaces $g$ by $g+\zeta\alpha_0$ in each task with $\zeta\sim N(0,0.0408^2)$ in units of the standard deviation of $g(0,X)$, a scale derived before training from $\tau=0.1$.
+
+[Criteria fixed in advance.]{.label} With $\Delta S$ the difference of $S_\alpha$ between networks of the same seed and column trained on the augmented and on the training prior, paired by data set, the augmentation reduces the sensitivity if, at $n=200$ on the training prior and under strong confounding, the mean of $\Delta S$ over the 16 first truths reaches 0.05, its 95% interval lies above zero, its mean for each seed is positive and the absolute mean $S_\alpha$ decreases. It keeps the accuracy if the eight ratios of the root mean square bias and error at $n=100$ and 200 have a geometric mean of at most 1.2 and none exceeds 1.5.
+
+[Outcome.]{.label} Without and with the column, the augmentation reduces the sensitivity and keeps the accuracy. The mean of $\Delta S$ is 0.071 (0.020) and 0.134 (0.027) without and 0.119 (0.041) and 0.232 (0.039) with the column, and the geometric means of the ratios are 0.806 (0.107) without and 0.977 (0.058) with the column.
+
 ::: {.notes}
-- The share along a direction is the imbalance divided by the change of the target along that direction, the analogue of $S_\alpha$ for that direction.
-- Along the true $\alpha_0$ the share is $S_\alpha$ itself up to sampling noise, so the correlation is at least 0.99.
-- Along the fitted directions the correlation is low, because $S_\alpha$ comes mostly from rows with weak overlap, which the clipping downweights. So the diagnostic does not estimate $S_\alpha$, and we use it only as a test.
+- **Why this design.** By the proposition on posterior means, under a prior augmented along $\alpha_0$ the imbalance of the posterior mean along $\alpha_0$ is minus the posterior covariance of the target with $\zeta$ divided by $\tau^2$. The Gaussian process shows the effect in closed form, and the networks test whether training reproduces it.
+- **The scale.** We derived 0.0408 from $\tau=0.1$ before training, to match the Gaussian process.
+- **The column.** The augmentation needs $\alpha_0$ only in training, where the simulator provides it. Only the networks with the column receive information from the truth when they estimate, namely the logit of the true propensity score up to an increasing affine map, because they standardise every input column.
+- **Decisions.** Both decisions were fixed before the evaluation and are positive in both arms, and the sensitivity decisions hold for every threshold up to 0.071 without and 0.118 with the column in place of 0.05.
+
+*Say it like this.* Training on a prior that is augmented along the representer reduces the sensitivity of the networks by criteria fixed in advance, and with the true propensity score as an input they behave like the augmented Gaussian process.
 :::
-:::
 
-## Results of the diagnostic on the small networks {.smaller}
+## Sensitivity under augmented priors {.smaller}
 
-| | 16 truths per prior | 40 to 128 new truths per prior |
-|:--|:--|:--|
-| Test | block test with $q=4$ along $\hat\alpha_{0.3}$ | block test with $q=5$ along $\hat\alpha_{0.3}$ after the transformation of Hall |
-| Rejection rate under zero sensitivity at $n=250$ and $500$ | 4.7% to 6.4% pooled over both priors, at most 6.8% on each prior | 3.9% to 5.2% pooled over both priors, at most 5.3% on each prior |
-| Rejection rate for the plug-in estimate (power) | 0.56 and 0.61 at $n=500$ | 0.68 and 0.70 at $n=250$, 0.58 and 0.64 at $n=500$ |
-| Correlation of the share with $S_\alpha$ at $n=500$ | 0.48 and 0.18 | 0.32 and 0.33 |
+![](figures/icml_augmented.png){fig-align="center" width=96%}
 
-: {tbl-colwidths="[30,35,35]"}
+[At $n=500$ of the first truths, $S_\alpha$ is $-0.045$ and $-0.058$ for the networks with the augmentation and the column, against $-0.190$ and $-0.328$ for those with neither, close to the plug-in with $\tau=0.1$ and with $\tau=0$, respectively. At $n=2{,}000$ of the second truths, the networks with both have $S_\alpha$ of $-0.014$ and $-0.007$, against $-0.011$ and $-0.014$ for the plug-in with $\tau=0.1$. With the column, the augmentation lowers the root mean square bias at $n=100$ and 200 and raises the root mean square error by factors of 1.087 to 1.175. AIPW with the true representer on the outcome heads of the 18 large networks of V1 to V3 has $S_\alpha$ of 0.003 and 0.007 at $n=500$ and a mean standard deviation of 0.073 and 0.093, and the networks with both have a root mean square bias of 0.027 and 0.028 and a mean standard deviation of 0.063 and 0.073.]{.source}
 
-- Under zero sensitivity the test rejects close to the nominal level of 5%, and with the transformation it rejects for the plug-in estimate in 58% to 70% of the data sets with at most 500 rows.
-- On the new truths, the block test with $q=4$ without the transformation rejects under zero sensitivity in 7.8% of the data sets pooled over both priors and in 9.0% under strong confounding, so the transformation is needed for the level.
-- The share along the fitted direction is only weakly correlated with $S_\alpha$, so we make no claim that it estimates $S_\alpha$ or its sign.
-- At $n=500$, central differences of the estimate from forward passes agree with the backward pass within two Monte Carlo standard errors in 99% of 384 pairs of truth and network, so for a network available only as a black box the imbalance can be computed from forward passes.
-
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
-- The middle column is the block test with $q=4$ without the transformation on the 16 truths per prior. The right column is the block test with $q=5$ after Hall's transformation on new truths that played no role in choosing the test, which guards against a test that looks good by chance.
-- The level is close to the nominal 5%.
-- The test detects the sensitivity of the plug-in estimate in 58% to 70% of the data sets with at most 500 rows. Power is lower at $n=500$ than at $n=250$, possibly because the sensitivity per block is smaller with larger blocks, and this is open.
-- Without the transformation the level is too high on the new truths, so the correction is needed.
-- The finite differences agree with the backward pass, so the test also works for black-box networks.
+- Solid lines are the networks trained on the training prior, without and with the column, and they lie close to the plain Gaussian process, with the largest differences of 0.073 and 0.089 at $n=2{,}000$ under strong confounding. Dash-dotted lines are the networks trained on the augmented prior, and with the column they lie within 0.020 of the augmented Gaussian process from $n=500$ on.
+- The augmentation without the column also helps, but less, because these networks do not know the propensity score at evaluation.
+- The price is variance. The augmentation raises the root mean square error at the second truths by factors of 1.007 to 1.339 without and 1.035 to 1.297 with the column.
+- AIPW with the true representer is the reference for designs with a known propensity score. The networks with both are close to it in sensitivity and have a smaller standard deviation with a small bias.
+
+*Say it like this.* With the augmented prior and the true propensity score as an input, the sensitivity of the networks lies within 0.02 of that of the augmented Gaussian process from 500 rows on, and the augmentation raises their root mean square error at the second truths by factors of up to 1.3.
 :::
-::: -->
+
+## The variance bound at the trained networks {.smaller}
+
+[Bound.]{.label} For the twelve networks of the $2\times2$ design and the three networks of nanoTabPFN and V1 among the 24, the standard deviation of the estimates over the 32 data sets of a first truth is at least $|1+S_\alpha|\sigma\|\alpha_0\|/\sqrt n$, the square root of the bound, at 97.7% of the 1,440 pairs of a network and a truth at $n=100$, 200 and 500. One pair lies more than two standard errors below this value.
+
+[Small variance and sensitivity.]{.label} At 29.6% of the pairs, the standard deviation falls below $\sigma\|\alpha_0\|/\sqrt n$, and $S_\alpha$ is negative at 99.8% of them.
+
+[Shifted laws.]{.label} At the laws $P_{\delta\alpha_0}$ at which the ATE changes by $t\sigma\|\alpha_0\|/\sqrt n$, with the bias to first order in $\delta$ and the variance held fixed, the networks trained on the augmented prior have the smaller root mean square error at every $t\in[-6,6]$ at the first truths without the column. With the column, they have it for $t$ above 1.05 to 2.35 at every $n$ of both sets of truths.
+
+[Small networks.]{.label} For the small networks of V1, the augmentation raises $S_\alpha$ at $n=500$ by 0.042 and 0.094, and since 0.042 lies below the 0.05 of their criterion, the decision on the sensitivity is negative for them.
+
+::: {.notes}
+- The bound of the theory holds at almost every pair, as it must, and the few violations are within Monte Carlo error.
+- At 99.8% of the pairs at which the standard deviation of a network falls below $\sigma\|\alpha_0\|/\sqrt n$, its $S_\alpha$ is negative, which is the trade-off of the proposition in the data.
+- The shifted laws ask whether the augmented networks are better when the truth moves along the representer by a few standard errors. At the first truths without the column they are better at every such shift, and with the column for shifts above 1.05 to 2.35 standard errors at both sets of truths.
+- For the small networks of V1, the augmentation raises $S_\alpha$ on the training prior by 0.042, below the threshold 0.05 of their criterion, so the decision on the sensitivity is negative for them.
+:::
 
 ## Status and next steps {.smaller .dense}
 
 | Part | Status |
 |:--|:--|
-| First-order insensitivity, implicit weights, equivariant estimators and the corrections | propositions in the draft of the paper, working on proofs |
-| Block test of zero sensitivity | level at most nominal for normal block values, and with the transformation of Hall rejection rates under zero sensitivity of at most 5.3% on each prior on new truths for the small networks |
-| Small networks | evaluated at $n\le500$ |
-| Released networks CausalPFN, CausalFM and Do-PFN | evaluated at the 16 truths per prior |
+| Weights, sensitivity, equivariant estimators, posterior covariance and variance bound | propositions with proofs in the draft |
+| Large and small networks, Gaussian process plug-in, CausalPFN, doubly robust estimators, PSID | evaluated |
+| Estimate of the bias from the data set | negative decisions for the large networks at $n=100$ and 500 |
+| Networks trained on augmented priors at the scale 0.0408 | positive decisions for the large networks without and with the column, negative decision on the sensitivity for the small networks |
+| Second scale 0.122 for the large networks | six trainings submitted on Hummel-2 |
+| Propensity column filled with a fitted propensity score, by logistic regression or boosting | plan, code and tests committed, test jobs next |
 
-: {tbl-colwidths="[48,52]"}
+: {tbl-colwidths="[52,48]"}
 
-[Next steps.]{.label} We evaluate larger networks, compute the power of the test up to $n=2{,}000$ and evaluate the corrections. The target venue of the paper is ICML 2027, with the ATE in the main text, and CausalPFN is evaluated on IHDP [@hill2011bayesian] and on the LaLonde PSID data [@lalonde1986evaluating; @dehejia1999causal] in the version of RealCause [@neal2020realcause], against tuned DoubleML [@bach2024doubleml] and AIPW with TabPFN nuisances [@hollmann2025tabpfn].
-
-::: {.content-visible when-format="revealjs"}
-::: {.notes}
-- The theory, with definitions, propositions and proofs, is drafted. The level result for the block test holds for normal block values and the untransformed statistic, and the level after the transformation rests on the simulations.
-- Next come larger networks, the power up to $n=2{,}000$ and the corrections.
-- IHDP is a semi-synthetic benchmark with known outcome surfaces, and the RealCause version of the LaLonde PSID data is a simulation fitted to real data, so in both the true effect is known.
-:::
-:::
 
 ## Questions for discussion {.smaller}
 
-1. Which fixed directions of a sensitivity, such as the constant shift $h(d,x)=d$ of the treatment effect, have a meaning in applications?
-2. Would users of a pretrained causal estimator run a test of zero sensitivity along such directions before reporting the estimate?
-<!-- 3. How can the level be controlled under skewed contributions with few blocks, for example by the transformation of @hall1992removal or by a bootstrap-$t$? -->
-3. Which released networks and which benchmarks with known outcome regressions should the evaluation include?
+1. In which applications is the true propensity score known at the time of the estimate, as in designed experiments, so that networks with the propensity column apply directly?
+2. How should the scale of the augmentation be chosen, given the trade-off between sensitivity and variance in the proposition?
+3. Which further released networks and benchmarks with known outcome regressions should the evaluation include?
+4. Is the sensitivity along the representer the right summary for users, or should we report the imbalance along functions of the treatment as a routine check?
 
-::: {.content-visible when-format="revealjs"}
 ::: {.notes}
 Own positions, if asked.
 
-1. The shift $h(d,x)=d$ asks whether the estimate follows when every treated outcome is one unit higher, which is easy to explain. Shifts of the effect in one covariate are another candidate.
-2. The test plays the role of a balance check after matching, run before the estimate is reported.
-3. Hall's transformation works in our simulations. A bootstrap-$t$ is the alternative, and theory for both is open.
-4. IHDP and LaLonde are planned, and ACIC data are a further candidate.
+1. Randomised experiments with known assignment probabilities and stratified designs. For observational data the column must be fitted, which the next experiment tests.
+2. The Gaussian process gives a closed form for each $\tau$. We fixed 0.0408 from $\tau=0.1$ and test 0.122 now. A data-driven choice is open.
+3. CausalFM and Do-PFN are already evaluated, and CausalPFN, DoubleML and AIPW with TabPFN also on IHDP in the appendix of the paper. ACIC is a candidate for a further semi-synthetic benchmark.
+4. $S_\alpha$ needs the true $\alpha_0$, so it is a simulation measure. The imbalance along functions of the treatment is computable in every application.
 
 Likely questions and short answers.
 
-- *Why not just compute the bias?* It needs the true effect, which is unknown in an application, while the sensitivity can be tested from the data.
-- *Is an insensitive estimator unbiased?* Insensitivity concerns the slope of the bias. For an equivariant estimator, insensitivity along $g_0$ makes it unbiased up to the noise term.
-- *Does running the network on blocks change the estimator?* Yes, each block is a smaller context, and the test concerns the sensitivity at the block size.
-- *Why not the bootstrap?* A bootstrap needs many forward passes and theory for a nonlinear estimator, while independent blocks give a $t$-test that keeps its level with few groups.
-- *Why clip at 0.3?* Clipping trades power for level, and the bound was chosen on separate truths.
-- *Are the networks out of distribution under strong confounding?* No, both parameters lie inside the ranges of the training prior.
-:::
+- *Why not just compute the bias?* It needs the true effect, while the weights come from the data set and the network.
+- *Is a locally insensitive estimator unbiased?* Insensitivity concerns the slope of the bias. For an equivariant estimator, insensitivity along $g_0$ makes it unbiased up to the noise term.
+- *Does the variance bound mean the networks cannot be fixed?* No. By the bound, an estimator that is locally insensitive along $\alpha_0$ has a variance of at least $\sigma^2\|\alpha_0\|^2/n$, and the augmentation raises the root mean square error of our networks at the second truths by factors of up to 1.34.
+- *Why does the augmentation need $\alpha_0$?* Only for training on simulated tasks, where the simulator knows it. At evaluation only the networks with the column use the true propensity score.
 :::
 
 ## References {.scrollable}
@@ -761,30 +729,42 @@ In a simulation of posterior means, computed in closed form or by Gibbs sampling
 
 [Bias in units of the sampling standard deviation and coverage (%) of nominal 95% intervals, 500 replications and 200 for the corrected prior. At truths with $\beta$ orthogonal to $\gamma$ and at truths drawn from the prior, the posterior mean under independent mechanisms covers between 94.8% and 96.6% and has the smallest root mean squared error of the estimators compared.]{.source} -->
 
-## Work plan, first evidence and risks {.smaller .dense}
+## Block test of zero sensitivity at the block size {.smaller}
 
-[Work packages.]{.label}
+![](figures/icml_blocktest.png){fig-align="center" width=60%}
 
-1. Theory of the criterion, its relation to regularity and to orthogonal scores, the weighting representation of equivariant estimators and the block test, drafted with proofs, and a central limit theorem for the sample imbalance of estimators that are nonlinear in the outcomes, which is open.
-2. Bayes rules for training labels and priors beyond the Gaussian model, including the empirical process term without sample splitting.
-3. Experiments that compute implicit weights and sensitivities of trained networks, under way for our networks and for CausalPFN, CausalFM and Do-PFN at simulated truths, and planned for networks with the label and prior corrections and for semi-synthetic data, compared with DML with in-context nuisances and cross-fitting.
-4. Designs with score layers that stop the gradient at the nuisance heads and with Riesz heads in context, assessed with the diagnostic.
+[Test.]{.label} On a split of $n_s=\max(50,\lceil0.2n\rceil)$ rows we fit a propensity score and form its representer $\hat h$ with the propensities clipped to $[0.3,0.7]$. The network is run alone on each of $q=5$ blocks of the other rows, the block values are the imbalances along $\hat h$, and the test compares their $t$-statistic after the transformation of @hall1992removal with the $t$-distribution with four degrees of freedom. For normal block values with mean zero, the test with the untransformed $t$-statistic has level at most nominal [@ibragimov2010tstatistic].
 
-[First evidence.]{.label} In the simulation in the Gaussian partially linear model with $p=100$ and $n=200$, the imbalance of the implicit weights in the treatment direction $X\gamma$, averaged over 100 replications, orders the five estimators by their bias. It is 0.30 for the posterior mean under independent mechanisms (bias 4.8 sd), 0.19 for its one-step correction (2.8 sd), 0.14 for DML with cross-fitted ridge (1.4 sd), $-0.003$ for the posterior mean with the covariate $X\hat\gamma$ (0.02 sd) and 0 for least squares (0.00 sd).
+[Results.]{.label} At 40 new truths per prior, the test rejects for our networks in 57% to 69% of the data sets, and the same test with $d$ in place of $\hat h$ agrees with it on 83.4% to 91.1% of them, so the block test detects mainly the imbalance along $d$. For AIPW with the true nuisances and AIPW with the true representer and outcome regressions cross-fitted over fixed folds, both with zero sensitivity, it rejects in 3.8% to 5.2% of the data sets at $n=250$ and 500 on average over laws, and its rejection rate varies from 1.6% to 10.9% across bins of the estimated skewness.
+
+::: {.notes}
+- The block test was the main tool of the first version of the project. Each block is a smaller context, so the hypothesis is zero sensitivity at the block size along the fitted direction.
+- On blocks of 40 and 80 rows, the estimates of the large networks move by only 0.90 and 0.95 of a constant added to the treated outcomes, and the test sees mostly this. It sees little of the sensitivity of CausalPFN, which is equivariant in the location of each arm.
+- Its level is known from simulations as an average over laws, so it moved to the appendix of the paper.
+:::
+
+## Open problems and risks {.smaller .dense}
+
+[Open problems.]{.label}
+
+1. A central limit theorem for the sample imbalance of estimators that are nonlinear in the outcomes, which would give a test with a known level along a fixed direction.
+2. A computable form of the posterior covariance with $\zeta$ under the augmented training prior, and conditions under which a trained network approximates its Bayes rule together with its derivatives in the outcomes.
+3. The sensitivity of the networks with the propensity column when a fitted propensity score replaces the true one, which the next experiment measures.
+4. The variance of the networks trained on augmented priors, which raises their root mean square error at the second truths by factors of up to 1.34.
 
 [Risks.]{.label}
 
-- Along directions close to $\alpha_0$, the contributions of the rows are skewed by inverse propensities, and the block test rejects too often. On the small networks and on new truths, the block test with $q=5$ along the clipped representer after the transformation of Hall rejects under zero sensitivity in at most 5.3% of the data sets on each prior, and the block test with $q=4$ without the transformation in up to 9.0% on one prior.
-- Work on causal PFNs appears quickly, as @melnychuk2026debiased and @wang2026amortized show, so the scope of the project has to be fixed early.
+- Work on causal PFNs appears quickly, as @melnychuk2026debiased and @wang2026amortized show, so the scope of the paper is fixed for the submission to ICML 2027.
+- The networks with the propensity column use the true propensity score, which is known in designed experiments and has to be fitted in observational studies.
 
 ## Further research questions {.smaller .dense}
 
 | | Question | Closest prior work |
 |:-|:----------|:--------|
 | 1 | The level of tests of zero sensitivity when the contributions of the rows are skewed, and a central limit theorem for the sample imbalance of nonlinear estimators | [@ibragimov2010tstatistic; @hall1992removal; @giordano2026locally; @chen2022debiased] |
-| 2 | First-order insensitivity of trained causal PFNs with the label and prior corrections, measured through implicit weights | [@melnychuk2026debiased; @melnychuk2026frequentist] |
+| 2 | Local insensitivity of trained causal PFNs with the label and prior corrections, measured through locally equivalent weights | [@melnychuk2026debiased; @melnychuk2026frequentist] |
 | 3 | Finite-sample properties of the prior correction of the outcome regression beyond the Gaussian partially linear model | [@melnychuk2026debiased; @linero2024ignorability] |
-| 4 | Sensitivity along shifts of the treatment mechanism and the covariate law, and a characterisation of the estimators that are first-order insensitive in all directions through the gradient of $\theta$ | [@chernozhukov2022locally] |
+| 4 | Sensitivity along shifts of the treatment mechanism and the covariate law, and a characterisation of the estimators that are locally insensitive in all directions through the gradient of $\theta$ | [@chernozhukov2022locally] |
 | 5 | An in-context learner that outputs the Riesz representer of a functional given as input | [@wang2026amortized; @zhang2024cina; @chernozhukov2022riesznet] |
 | 6 | Compositions of learned components, and conditions under which learned representations span both $g_0$ and $\alpha_0$ | [@melnychuk2026orthogonal; @belloni2014inference; @chernozhukov2022nested] |
 | 7 | Leave-one-out stability of attention as a replacement for sample splitting | [@nagler2023pfn; @chen2022debiased] |
