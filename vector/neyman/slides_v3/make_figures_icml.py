@@ -12,6 +12,11 @@ larger fonts for the slides:
       tau = 0 and 0.1, on the training prior and under strong confounding;
   icml_overview.png and icml_blocktest.png: Figure 1 and the figure of the block test of the paper as images.
 
+icml_weights.png and icml_s1.png are not produced by this script: they are the figure of the networks and the figure of
+the five pretraining variants of the current manuscript (branch antigravity, figure functions figure_networks and
+figure_appendix_s1 of paper_icml/figures/make_figures.py), redrawn with descriptive legend labels and converted with
+pdftoppm -r 220.
+
 Run from this folder with the Python environment of the paper figures: python make_figures_icml.py
 """
 
